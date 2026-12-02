@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { apiFetch } from "../lib/client-api";
+import { COMMITMENT_CATEGORY_LABELS } from "../lib/commitment-classification";
 import { formatCurrency, todayIso } from "../lib/format";
-import type { ApiErrorBody, CreateCommitmentPayload } from "../lib/types";
+import type { ApiErrorBody, CommitmentCategory, CreateCommitmentPayload } from "../lib/types";
 import { Icon } from "./icon";
 import { Modal } from "./modal";
 
@@ -20,7 +21,7 @@ const newDraftItem = (lineNumber: number): DraftItem => ({
   key: crypto.randomUUID(),
   lineNumber: String(lineNumber),
   description: "",
-  unit: "Kg",
+  unit: "Un",
   quantity: "",
   unitPrice: "",
 });
@@ -35,7 +36,8 @@ export function NewCommitmentModal({
   onCreated: (id: string) => void;
 }) {
   const [number, setNumber] = useState("");
-  const [supplier, setSupplier] = useState("Rede Terra");
+  const [supplier, setSupplier] = useState("");
+  const [category, setCategory] = useState<CommitmentCategory | "">("");
   const [issueDate, setIssueDate] = useState(todayIso());
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<DraftItem[]>([newDraftItem(1)]);
@@ -80,9 +82,14 @@ export function NewCommitmentModal({
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError("");
+    if (!category) {
+      setError("Selecione o tipo de empenho.");
+      return;
+    }
     const payload: CreateCommitmentPayload = {
       number,
       supplier,
+      category,
       issueDate,
       notes,
       items: items.map((item) => ({
@@ -129,7 +136,7 @@ export function NewCommitmentModal({
     >
       <form onSubmit={handleSubmit}>
         <div className="modal-body stack-lg">
-          <div className="form-grid form-grid-3">
+          <div className="form-grid form-grid-4 commitment-category-form-grid">
             <label className="field">
               <span>Número da NE</span>
               <div className="input-prefix-wrap">
@@ -144,7 +151,7 @@ export function NewCommitmentModal({
               </div>
             </label>
             <label className="field">
-              <span>Fornecedor</span>
+              <span>Empresa / fornecedor</span>
               <input
                 required
                 placeholder="Nome do fornecedor"
@@ -160,6 +167,18 @@ export function NewCommitmentModal({
                 value={issueDate}
                 onChange={(event) => setIssueDate(event.target.value)}
               />
+            </label>
+            <label className="field">
+              <span>Tipo de empenho</span>
+              <select
+                required
+                value={category}
+                onChange={(event) => setCategory(event.target.value as CommitmentCategory | "")}
+              >
+                <option value="" disabled>Selecione o tipo</option>
+                <option value="qr">{COMMITMENT_CATEGORY_LABELS.qr}</option>
+                <option value="hortifruti">{COMMITMENT_CATEGORY_LABELS.hortifruti}</option>
+              </select>
             </label>
           </div>
 
@@ -209,7 +228,7 @@ export function NewCommitmentModal({
                     <input
                       required
                       aria-label="Descrição do item"
-                      placeholder="Ex.: Batata inglesa"
+                      placeholder="Descrição conforme a NE"
                       value={item.description}
                       onChange={(event) => updateItem(item.key, "description", event.target.value)}
                     />
@@ -224,6 +243,8 @@ export function NewCommitmentModal({
                       <option>Kg</option>
                       <option>Dz</option>
                       <option>Un</option>
+                      <option>L</option>
+                      <option>Pct</option>
                       <option>Cx</option>
                       <option>Maço</option>
                     </select>

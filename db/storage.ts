@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import seedData from "./seed-data.json";
+import { isCommitmentCategory, summarizeCommitments } from "../lib/commitment-classification";
 import {
   buildConsumptionReport,
   consumptionToday,
@@ -10,6 +11,7 @@ import type {
   AnnulmentItemDetail,
   ArchivedCommitmentsData,
   CommitmentDetail,
+  CommitmentCategory,
   CommitmentStatus,
   CreateAnnulmentPayload,
   CreateCommitmentPayload,
@@ -93,6 +95,12 @@ async function initializeDatabase() {
       total_cents INTEGER NOT NULL,
       created_at TEXT NOT NULL,
       created_by TEXT NOT NULL DEFAULT ''
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS commitment_classifications (
+      commitment_id TEXT PRIMARY KEY NOT NULL REFERENCES commitments(id) ON DELETE CASCADE,
+      category TEXT NOT NULL CHECK (category IN ('qr', 'hortifruti')),
+      updated_at TEXT NOT NULL,
+      updated_by TEXT NOT NULL DEFAULT ''
     )`),
     db.prepare(`CREATE TABLE IF NOT EXISTS commitment_items (
       id TEXT PRIMARY KEY NOT NULL,
@@ -420,6 +428,7 @@ function mapDashboardCommitments(rows: DataRow[]): DashboardCommitment[] {
       id: String(row.id),
       number: String(row.number),
       supplier: String(row.supplier),
+      category: String(row.category) as CommitmentCategory,
       issueDate: String(row.issue_date),
       status: String(row.status) as CommitmentStatus,
       totalCents,
@@ -447,12 +456,14 @@ async function getCommitmentRows(archived: boolean) {
       c.issue_date,
       c.status,
       c.total_cents,
+      COALESCE(cc.category, 'hortifruti') AS category,
       COALESCE(order_totals.ordered_cents, 0) AS ordered_cents,
       COALESCE(order_totals.order_count, 0) AS order_count,
       COALESCE(item_totals.item_count, 0) AS item_count,
       COALESCE(alerts.alert_count, 0) AS alert_count
     FROM commitments c
     LEFT JOIN commitment_archives ca ON ca.commitment_id = c.id
+    LEFT JOIN commitment_classifications cc ON cc.commitment_id = c.id
     LEFT JOIN (
       SELECT
         o.commitment_id,
@@ -500,23 +511,7 @@ export async function getDashboardData(): Promise<DashboardData> {
   const commitments = mapDashboardCommitments(result.results);
 
   return {
-    summary: commitments.reduce(
-      (summary, commitment) => ({
-        totalCents: summary.totalCents + commitment.totalCents,
-        orderedCents: summary.orderedCents + commitment.orderedCents,
-        balanceCents: summary.balanceCents + commitment.balanceCents,
-        activeCount:
-          summary.activeCount + (commitment.status === "ativa" ? 1 : 0),
-        alertCount: summary.alertCount + commitment.alertCount,
-      }),
-      {
-        totalCents: 0,
-        orderedCents: 0,
-        balanceCents: 0,
-        activeCount: 0,
-        alertCount: 0,
-      },
-    ),
+    summary: summarizeCommitments(commitments),
     commitments,
   };
 }
@@ -540,11 +535,13 @@ export async function getCommitmentDetail(
       c.status,
       c.notes,
       c.total_cents,
+      COALESCE(cc.category, 'hortifruti') AS category,
       ca.archived_at,
       COALESCE(SUM(COALESCE(i.total_cents, o.total_cents)), 0) AS ordered_cents,
       COUNT(DISTINCT o.id) AS order_count
     FROM commitments c
     LEFT JOIN commitment_archives ca ON ca.commitment_id = c.id
+    LEFT JOIN commitment_classifications cc ON cc.commitment_id = c.id
     LEFT JOIN orders o ON o.commitment_id = c.id
     LEFT JOIN invoices i ON i.order_id = o.id
     WHERE c.id = ?
@@ -743,6 +740,7 @@ export async function getCommitmentDetail(
     id: String(commitment.id),
     number: String(commitment.number),
     supplier: String(commitment.supplier),
+    category: String(commitment.category) as CommitmentCategory,
     issueDate: String(commitment.issue_date),
     status: String(commitment.status) as CommitmentStatus,
     notes: String(commitment.notes ?? ""),
@@ -1043,6 +1041,11 @@ export async function createCommitment(
   const supplier = String(payload.supplier ?? "").trim();
   const notes = String(payload.notes ?? "").trim();
 
+  const category = payload.category === undefined ? "hortifruti" : payload.category;
+  if (!isCommitmentCategory(category)) {
+    throw new DomainError("Selecione Empenhos de QR ou Empenhos de Hortifruti.");
+  }
+
   if (!number) throw new DomainError("Informe o número da NE.");
   if (!supplier) throw new DomainError("Informe o fornecedor.");
   if (!validateIsoDate(payload.issueDate)) {
@@ -1104,6 +1107,9 @@ export async function createCommitment(
         createdAt,
         createdBy,
       ),
+    db.prepare(`INSERT INTO commitment_classifications
+      (commitment_id, category, updated_at, updated_by) VALUES (?, ?, ?, ?)`)
+      .bind(id, category, createdAt, createdBy),
     ...items.map((item) =>
       db
         .prepare(`INSERT INTO commitment_items
@@ -1134,7 +1140,26 @@ export async function createCommitment(
     }
     throw error;
   }
-  return { id, number, totalCents };
+  return { id, number, category, totalCents };
+}
+
+export async function updateCommitmentCategory(id: string, category: unknown, updatedBy: string) {
+  if (!isCommitmentCategory(category)) {
+    throw new DomainError("Selecione Empenhos de QR ou Empenhos de Hortifruti.");
+  }
+  await ensureDatabase();
+  const result = await getD1().prepare(`INSERT INTO commitment_classifications
+    (commitment_id, category, updated_at, updated_by)
+    SELECT id, ?, ?, ? FROM commitments WHERE id = ?
+    ON CONFLICT(commitment_id) DO UPDATE SET
+      category = excluded.category,
+      updated_at = excluded.updated_at,
+      updated_by = excluded.updated_by`)
+    .bind(category, new Date().toISOString(), updatedBy, id).run();
+  if (result.meta.changes === 0) {
+    throw new DomainError("NE não encontrada.", 404, "NOT_FOUND");
+  }
+  return { id, category };
 }
 
 export async function createOrder(

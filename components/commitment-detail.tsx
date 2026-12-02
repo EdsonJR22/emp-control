@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "../lib/client-api";
+import { COMMITMENT_CATEGORY_LABELS } from "../lib/commitment-classification";
 import {
   formatCurrency,
   formatDate,
@@ -11,6 +12,7 @@ import {
 } from "../lib/format";
 import type { CommitmentDetail } from "../lib/types";
 import { AnnulmentDetailModal } from "./annulment-detail-modal";
+import { CommitmentCategoryModal } from "./commitment-category-modal";
 import { Icon } from "./icon";
 import { InvoiceModal } from "./invoice-modal";
 import { NewOrderModal } from "./new-order-modal";
@@ -36,6 +38,7 @@ export function CommitmentDetailView() {
   const [selectedAnnulmentId, setSelectedAnnulmentId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [archiveChanging, setArchiveChanging] = useState(false);
+  const [categoryOpen, setCategoryOpen] = useState(false);
 
   const selectedReinforcement =
     commitment?.reinforcements.find(
@@ -174,6 +177,14 @@ export function CommitmentDetailView() {
             </span>
           </div>
           <p>{commitment.supplier} · Emitida em {formatDate(commitment.issueDate)}</p>
+          <div className="commitment-title-line commitment-category-line">
+            <span className={`badge commitment-category-badge commitment-category-${commitment.category}`}>
+              {COMMITMENT_CATEGORY_LABELS[commitment.category]}
+            </span>
+            <button type="button" className="button button-ghost button-small" onClick={() => setCategoryOpen(true)}>
+              <Icon name="edit" /> Alterar classe
+            </button>
+          </div>
         </div>
         <div className="detail-actions">
           <button
@@ -495,6 +506,17 @@ export function CommitmentDetailView() {
         </section>
       )}
 
+      {categoryOpen && (
+        <CommitmentCategoryModal
+          key={commitment.id}
+          commitment={commitment}
+          onClose={() => setCategoryOpen(false)}
+          onSaved={(category) => {
+            setCommitment((current) => current ? { ...current, category } : current);
+            setCategoryOpen(false);
+          }}
+        />
+      )}
       <NewOrderModal
         open={orderOpen || Boolean(editingOrderId)}
         commitment={commitment}

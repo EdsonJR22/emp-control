@@ -4,8 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "../lib/client-api";
+import {
+  COMMITMENT_CATEGORY_LABELS,
+  filterCommitments,
+  getSupplierOptions,
+  summarizeCommitments,
+} from "../lib/commitment-classification";
 import { formatCurrency, formatDate } from "../lib/format";
-import type { DashboardData } from "../lib/types";
+import type { CommitmentCategory, DashboardData } from "../lib/types";
 import { Icon } from "./icon";
 import { NewCommitmentModal } from "./new-commitment-modal";
 
@@ -17,6 +23,8 @@ export function Dashboard() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("todas");
+  const [supplier, setSupplier] = useState("");
+  const [category, setCategory] = useState<"todas" | CommitmentCategory>("todas");
   const [modalOpen, setModalOpen] = useState(false);
 
   const load = useCallback(async () => {
@@ -42,22 +50,20 @@ export function Dashboard() {
     return () => window.clearTimeout(timer);
   }, [load]);
 
-  const filtered = useMemo(() => {
-    if (!data) return [];
-    const normalized = query.trim().toLocaleLowerCase("pt-BR");
-    return data.commitments.filter((commitment) => {
-      const matchesQuery =
-        !normalized ||
-        commitment.number.toLocaleLowerCase("pt-BR").includes(normalized) ||
-        commitment.supplier.toLocaleLowerCase("pt-BR").includes(normalized);
-      const matchesStatus =
-        status === "todas" ||
-        (status === "alerta"
-          ? commitment.alertCount > 0
-          : commitment.status === status);
-      return matchesQuery && matchesStatus;
-    });
-  }, [data, query, status]);
+  const suppliers = useMemo(() => getSupplierOptions(data?.commitments ?? []), [data]);
+  const filtered = useMemo(
+    () => filterCommitments(data?.commitments ?? [], { query, status, supplier, category }),
+    [data, query, status, supplier, category],
+  );
+  const summary = useMemo(() => summarizeCommitments(filtered), [filtered]);
+  const hasFilters = Boolean(query.trim() || supplier || status !== "todas" || category !== "todas");
+
+  const clearFilters = () => {
+    setQuery("");
+    setStatus("todas");
+    setSupplier("");
+    setCategory("todas");
+  };
 
   return (
     <div className="page-wrap">
@@ -88,20 +94,25 @@ export function Dashboard() {
         <DashboardSkeleton />
       ) : (
         <>
-          <section className="summary-grid" aria-label="Resumo financeiro">
+          {hasFilters && (
+            <p className="dashboard-filters-summary" role="status">
+              Filtros ativos: o resumo financeiro considera apenas as {filtered.length} NE(s) encontradas.
+            </p>
+          )}
+          <section className="summary-grid" aria-label={hasFilters ? "Resumo financeiro dos empenhos filtrados" : "Resumo financeiro"}>
             <article className="summary-card summary-dark">
               <span className="summary-icon"><Icon name="clipboard" /></span>
               <div>
                 <span>Valor empenhado</span>
-                <strong>{formatCurrency(data.summary.totalCents)}</strong>
-                <small>{data.commitments.length} NEs cadastradas</small>
+                <strong>{formatCurrency(summary.totalCents)}</strong>
+                <small>{filtered.length} NEs {hasFilters ? "no filtro" : "cadastradas"}</small>
               </div>
             </article>
             <article className="summary-card">
               <span className="summary-icon mint"><Icon name="package" /></span>
               <div>
                 <span>Total utilizado</span>
-                <strong>{formatCurrency(data.summary.orderedCents)}</strong>
+                <strong>{formatCurrency(summary.orderedCents)}</strong>
                 <small>Pedidos e NFs lançados</small>
               </div>
             </article>
@@ -109,15 +120,15 @@ export function Dashboard() {
               <span className="summary-icon lime"><Icon name="wallet" /></span>
               <div>
                 <span>Saldo disponível</span>
-                <strong>{formatCurrency(data.summary.balanceCents)}</strong>
-                <small>{data.summary.activeCount} empenho(s) ativo(s)</small>
+                <strong>{formatCurrency(summary.balanceCents)}</strong>
+                <small>{summary.activeCount} empenho(s) ativo(s)</small>
               </div>
             </article>
-            <article className={`summary-card ${data.summary.alertCount ? "summary-alert" : ""}`}>
+            <article className={`summary-card ${summary.alertCount ? "summary-alert" : ""}`}>
               <span className="summary-icon warning"><Icon name="alert" /></span>
               <div>
                 <span>Itens em alerta</span>
-                <strong>{data.summary.alertCount}</strong>
+                <strong>{summary.alertCount}</strong>
                 <small>Quantidade acima do previsto</small>
               </div>
             </article>
@@ -129,20 +140,55 @@ export function Dashboard() {
                 <h2>Notas de empenho</h2>
                 <p>{filtered.length} registro(s) encontrado(s)</p>
               </div>
-              <div className="list-tools">
-                <label className="search-field">
+              {hasFilters && (
+                <button className="button button-ghost button-small" type="button" onClick={clearFilters}>
+                  Limpar filtros
+                </button>
+              )}
+            </div>
+
+            <div className="dashboard-filters-row" role="group" aria-label="Filtros de empenhos">
+              <label className="dashboard-filters-field">
+                <span>Buscar</span>
+                <span className="search-field">
                   <Icon name="search" />
-                  <span className="sr-only">Buscar empenho</span>
                   <input
                     type="search"
-                    placeholder="Buscar NE ou fornecedor"
+                    placeholder="Buscar NE ou empresa"
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                   />
-                </label>
+                </span>
+              </label>
+              <label className="dashboard-filters-field">
+                <span>Empresa</span>
                 <select
                   className="filter-select"
-                  aria-label="Filtrar por status"
+                  value={supplier}
+                  onChange={(event) => setSupplier(event.target.value)}
+                >
+                  <option value="">Todas as empresas</option>
+                  {suppliers.map((option) => (
+                    <option value={option.value} key={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="dashboard-filters-field">
+                <span>Tipo de empenho</span>
+                <select
+                  className="filter-select"
+                  value={category}
+                  onChange={(event) => setCategory(event.target.value as "todas" | CommitmentCategory)}
+                >
+                  <option value="todas">Todos os tipos</option>
+                  <option value="qr">{COMMITMENT_CATEGORY_LABELS.qr}</option>
+                  <option value="hortifruti">{COMMITMENT_CATEGORY_LABELS.hortifruti}</option>
+                </select>
+              </label>
+              <label className="dashboard-filters-field">
+                <span>Situação</span>
+                <select
+                  className="filter-select"
                   value={status}
                   onChange={(event) => setStatus(event.target.value as StatusFilter)}
                 >
@@ -151,7 +197,7 @@ export function Dashboard() {
                   <option value="encerrada">Encerradas</option>
                   <option value="alerta">Com alerta</option>
                 </select>
-              </div>
+              </label>
             </div>
 
             {filtered.length === 0 ? (
@@ -159,6 +205,11 @@ export function Dashboard() {
                 <span><Icon name="search" /></span>
                 <strong>Nenhum empenho encontrado</strong>
                 <p>Ajuste os filtros ou cadastre uma nova NE.</p>
+                {hasFilters && (
+                  <button className="button button-secondary button-small" type="button" onClick={clearFilters}>
+                    Limpar filtros
+                  </button>
+                )}
               </div>
             ) : (
               <div className="commitment-list">
@@ -186,6 +237,11 @@ export function Dashboard() {
                           </div>
                           <p>{commitment.supplier} · Emitida em {formatDate(commitment.issueDate)}</p>
                           <small>{commitment.itemCount} itens · {commitment.orderCount} pedidos</small>
+                          <div className="commitment-category-line">
+                            <span className={`badge commitment-category-badge commitment-category-${commitment.category}`}>
+                              {COMMITMENT_CATEGORY_LABELS[commitment.category]}
+                            </span>
+                          </div>
                         </div>
                       </div>
                       <div className="commitment-progress">

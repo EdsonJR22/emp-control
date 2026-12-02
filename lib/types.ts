@@ -1,10 +1,12 @@
 export type CommitmentStatus = "ativa" | "encerrada" | "suspensa";
+export type CommitmentCategory = "qr" | "hortifruti";
 export type OrderStatus = "rascunho" | "faturado";
 
 export type DashboardCommitment = {
   id: string;
   number: string;
   supplier: string;
+  category: CommitmentCategory;
   issueDate: string;
   status: CommitmentStatus;
   totalCents: number;
@@ -172,6 +174,7 @@ export type CommitmentDetail = {
   id: string;
   number: string;
   supplier: string;
+  category: CommitmentCategory;
   issueDate: string;
   status: CommitmentStatus;
   notes: string;
@@ -195,6 +198,8 @@ export type CommitmentDetail = {
 export type CreateCommitmentPayload = {
   number: string;
   supplier: string;
+  // Older integrations omit the category and retain the Hortifruti default.
+  category?: CommitmentCategory;
   issueDate: string;
   notes?: string;
   items: Array<{

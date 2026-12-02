@@ -3229,6 +3229,100 @@ textarea::placeholder {
   font-size: 8px;
 }
 
+.dashboard-filters-summary {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--forest-800);
+  background: var(--forest-50);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.dashboard-filters-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-soft);
+}
+
+.dashboard-filters-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dashboard-filters-field > span:first-child {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 720;
+}
+
+.dashboard-filters-field .search-field,
+.dashboard-filters-field .filter-select {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  flex: none;
+}
+
+.dashboard-filters-field .filter-select {
+  text-overflow: ellipsis;
+}
+
+.commitment-category-line {
+  margin-top: 7px;
+}
+
+.commitment-category-badge {
+  max-width: 100%;
+  padding: 3px 8px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.commitment-category-hortifruti {
+  color: #486122;
+  background: #eef4df;
+}
+
+.commitment-category-qr {
+  color: #505690;
+  background: #eeeffb;
+}
+
+.commitment-category-form-grid {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 1.25fr);
+}
+
+@media (max-width: 1100px) {
+  .dashboard-filters-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  .commitment-category-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .dashboard-filters-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 17px;
+  }
+
+  .commitment-category-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 1320px) {
   .summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -33,5 +33,9 @@ test("build contains the commitment-control experience", async () => {
   assert.match(builtText, /Anulação parcial/i);
   assert.match(builtText, /Anulação total/i);
   assert.match(builtText, /Histórico de anulações/i);
+  assert.match(builtText, /Empenhos de QR/i);
+  assert.match(builtText, /Empenhos de Hortifruti/i);
+  assert.match(builtText, /Todas as empresas/i);
+  assert.match(builtText, /Alterar classe/i);
   assert.doesNotMatch(builtText, /Starter Project/i);
 });

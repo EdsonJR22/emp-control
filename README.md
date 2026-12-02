@@ -7,6 +7,8 @@ notas fiscais, reforços de empenho e saldos por item.
 
 - cadastro de notas de empenho e seus itens;
 - dashboard com valor autorizado, comprometido e saldo disponível;
+- filtros combináveis por empresa, tipo de empenho, situação e busca;
+- classificação em Empenhos de QR ou Empenhos de Hortifruti;
 - registro, edição e exclusão de pedidos;
 - transformação de pedidos em notas fiscais sem perder o pedido original;
 - registro das quantidades, preços e valores efetivamente entregues;
@@ -18,6 +20,13 @@ notas fiscais, reforços de empenho e saldos por item.
 - consumo médio por item, semanal (7 dias) e mensal (30 dias), com período ajustável;
 - acesso protegido por usuário, senha e sessão segura;
 - interface responsiva e acessível.
+
+Na **Visão geral**, os totais acompanham os filtros selecionados. As empresas são
+listadas a partir das NEs cadastradas. Toda nova NE exige a escolha do tipo;
+para corrigir uma classificação, abra a NE e clique em **Alterar classe**.
+As NEs anteriores a essa função são consideradas **Empenhos de Hortifruti** até
+serem reclassificadas. A classe é salva separadamente no D1, sem alterar itens,
+pedidos, notas fiscais, saldos ou históricos, inclusive nas NEs arquivadas.
 
 O relatório **Consumo médio** estima o consumo pelas quantidades entregues nas
 notas fiscais e suas datas. Pedidos em aberto não entram no cálculo. O histórico

@@ -1,4 +1,5 @@
-import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import { check, index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const commitments = sqliteTable(
   "commitments",
@@ -19,6 +20,19 @@ export const commitments = sqliteTable(
     uniqueIndex("commitments_number_unique").on(table.number),
     index("commitments_status_idx").on(table.status),
   ],
+);
+
+export const commitmentClassifications = sqliteTable(
+  "commitment_classifications",
+  {
+    commitmentId: text("commitment_id")
+      .primaryKey().notNull()
+      .references(() => commitments.id, { onDelete: "cascade" }),
+    category: text("category", { enum: ["qr", "hortifruti"] }).notNull(),
+    updatedAt: text("updated_at").notNull(),
+    updatedBy: text("updated_by").notNull().default(""),
+  },
+  (table) => [check("commitment_classifications_category_check", sql`${table.category} IN ('qr', 'hortifruti')`)],
 );
 
 export const commitmentItems = sqliteTable(
